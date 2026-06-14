@@ -98,7 +98,7 @@ Indeed extractor
 application form helper
 ```
 
-
+# Issue as it disappears after click apply
 
 Yes, you’re right. Better fix: make the sidebar **auto-reopen after navigation/redirect** and remember the last analysis.
 
