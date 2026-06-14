@@ -97,3 +97,93 @@ LinkedIn extractor
 Indeed extractor
 application form helper
 ```
+
+
+
+Yes, you’re right. Better fix: make the sidebar **auto-reopen after navigation/redirect** and remember the last analysis.
+
+Use Chrome storage:
+
+```text
+After analysis:
+save analysis_id + result + job_url
+
+After LinkedIn redirects:
+content script loads again
+sidebar appears again
+restores last result/status buttons
+```
+
+Implementation idea:
+
+```ts
+const LAST_ANALYSIS_KEY = "hiremind_last_analysis";
+```
+
+After successful analysis:
+
+```ts
+chrome.storage.local.set({
+  [LAST_ANALYSIS_KEY]: {
+    url: window.location.href,
+    analysisId: data.analysis_id,
+    result: data,
+    savedAt: Date.now(),
+  },
+});
+```
+
+Then when sidebar is created:
+
+```ts
+chrome.storage.local.get([LAST_ANALYSIS_KEY], (result) => {
+  const last = result[LAST_ANALYSIS_KEY];
+
+  if (!last) return;
+
+  const ageMs = Date.now() - last.savedAt;
+  const isRecent = ageMs < 30 * 60 * 1000;
+
+  if (isRecent && last.result) {
+    renderAnalysisResult(last.result);
+  }
+});
+```
+
+The clean way is to refactor result rendering into a function:
+
+```ts
+function renderAnalysisResult(data: any) {
+  const resultBox = document.getElementById("hiremind-result");
+  if (!resultBox) return;
+
+  // existing resultBox.innerHTML = `...`
+  // existing status button listeners
+}
+```
+
+Then:
+
+```ts
+// after analyze API response
+renderAnalysisResult(data);
+
+// after page reload/redirect
+renderAnalysisResult(last.result);
+```
+
+This way if LinkedIn sends you to another apply page and the content script is allowed there, the sidebar appears again with the same analysis and status buttons.
+
+Also update `manifest.json` matches wider:
+
+```json
+"matches": [
+  "https://www.linkedin.com/*",
+  "https://www.indeed.com/*",
+  "https://ca.indeed.com/*"
+]
+```
+
+and `host_permissions` similarly.
+
+This is much better than forcing `applied` too early.
